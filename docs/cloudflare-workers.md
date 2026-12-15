@@ -29,6 +29,14 @@ Workers 也支持静态站点，不必为本网站重建 Pages 项目。仓库�
 
 保存后，回到 **Deployments** 对最新 `main` 提交发起构建。GitHub 集成也可能在提交推送后自动触发；需确认构建使用的是最新包含 `wrangler.jsonc` 的提交。若 Retry build 仅重试旧提交，请从项目的 Deployments 页面选择基于最新 `main` 的部署。
 
+## PR 分支预览
+
+在 Workers Builds 的 Settings → Build 中核对生产分支仍为 `main`，分支预览使用单独的 Preview command `npx wrangler preview`。不要把生产部署命令复制到预览命令栏。预览会由 Git 集成随分支推送触发。
+
+[Worker Previews 配置](https://developers.cloudflare.com/workers/previews/configuration/)要求在 Wrangler 文件中显式声明 `previews`。本站只托管静态资产，因此使用空对象，`assets.directory` 和兼容日期保留在顶层。该配置不会替换已打包到前端的公开 Supabase 项目地址。预览验收不要操作生产数据。
+
+运行 `npm test -- tests/worker-preview.test.ts` 检查 Wrangler 解析结果，再运行 `npm run build:cloud` 检查产物。`wrangler versions upload --dry-run` 不检查 Preview 命令的前置条件。远端结果请核对 PR 最新提交的 Workers Builds 检查与 Cloudflare 机器人返回的预览链接。
+
 ## 找到网站地址
 
 构建和部署成功后，在 **Domains** 或 **Settings → Domains & Routes** 找到实际 `*.workers.dev` 地址。不要根据项目名猜测完整域名。打开后应连接 Supabase，不再显示本地预览横幅；尚未发布档案时，公开首页为空是正常的。
