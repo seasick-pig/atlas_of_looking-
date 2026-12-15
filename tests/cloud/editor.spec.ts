@@ -13,6 +13,7 @@ test("cloud editor creates drafts, publishes, exports, imports, and deletes", as
   page,
 }) => {
   let records: typeof seed.records = [];
+  let reviewed = false;
   let signedIn = false;
   const uid = "11111111-1111-4111-8111-111111111111";
   const user = {
@@ -62,6 +63,27 @@ test("cloud editor creates drafts, publishes, exports, imports, and deletes", as
         })),
       );
       return reply(body.entries.length);
+    }
+    if (url.pathname === "/rest/v1/research_queue")
+      return reply(
+        reviewed
+          ? []
+          : [
+              {
+                id: "ticket",
+                target: records[0].id,
+                base_version: records[0].updated_at,
+                payload: { body: "追加研究", private_ids: ["private-note"] },
+              },
+            ],
+      );
+    if (url.pathname === "/rest/v1/rpc/review_research") {
+      const body = r.postDataJSON();
+      expect(body.expected).toBe(records[0].updated_at);
+      expect(body.additions).not.toHaveProperty("private_ids");
+      records[0].body += "追加研究";
+      reviewed = true;
+      return reply(null);
     }
     if (url.pathname === "/rest/v1/archives") {
       if (method === "GET")
@@ -113,12 +135,31 @@ test("cloud editor creates drafts, publishes, exports, imports, and deletes", as
     .fill("研究切入｜这是一份供后台交互验证的草稿。");
   await page.getByRole("button", { name: "保存草稿", exact: true }).click();
   await expect(page.locator(".admin-row")).toHaveCount(1);
+  await page.getByText("研究投稿 · 待核实列表").click();
+  await page.locator("summary").filter({ hasText: "new-research" }).click();
+  await page.getByRole("button", { name: "核实并追加" }).click();
+  await expect.poll(() => reviewed).toBeTruthy();
   expect(records[0].status).toBe("draft");
   expect(records[0].tags).toEqual(["image", "history"]);
   await page.goto("/#/artists");
   await expect(page.locator(".archive-card")).toHaveCount(0);
   await page.goto("/#/admin");
   await page.getByRole("button", { name: "编辑", exact: true }).click();
+  await page.route("https://api.crossref.org/**", (route) =>
+    route.fulfill({ status: 429 }),
+  );
+  await page.route("https://collectionapi.metmuseum.org/**", (route) =>
+    route.fulfill({ json: { objectIDs: [] } }),
+  );
+  await page.route("https://openaccess-api.clevelandart.org/**", (route) =>
+    route.fulfill({ json: { data: [] } }),
+  );
+  await page.getByText("自动采集 · 图版与文献").click();
+  await page.getByRole("button", { name: "检索 / 重试" }).click();
+  await expect(page.getByText("Crossref · HTTP 429")).toBeVisible();
+  await expect(
+    page.getByRole("textbox", { name: "研究正文", exact: true }),
+  ).toHaveValue(/追加研究/);
   await page.getByLabel("可见性").selectOption("published");
   await page.getByRole("button", { name: "保存并发布", exact: true }).click();
   await expect(page.locator(".admin-row .published")).toHaveCount(1);

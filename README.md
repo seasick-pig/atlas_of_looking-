@@ -62,3 +62,7 @@ npm run test:e2e         # 桌面与手机 Chromium 交互
 ## 当前边界
 
 已完成可运行网站、迁移与本地权限验证。用户已创建 Supabase 项目、报告完成管理员授权，并提供 Cloudflare Workers 生产地址；本环境的网络代理仍拦截在线检查，真实 Auth／Storage 和完整线上权限验收尚未由本环境独立验证。单页档案使用稳定 hash 深链接；如未来需要逐篇搜索引擎收录与社交卡片，可增设服务端预渲染层而保持数据结构不变。
+
+## V2 研究投稿
+
+[配置受限 API、审核与历史迁移](docs/v2.md) · [OpenAPI](docs/research.openapi.json)。迁移和独立服务需另行授权启用。管理员导入仍走原流程。

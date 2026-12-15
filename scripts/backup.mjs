@@ -149,6 +149,22 @@ async function main() {
       "archive_versions.json",
       JSON.stringify(await paginateTable(client, "archive_versions"), null, 2),
     );
+    const queue = await paginateTable(client, "research_queue")
+      .then((rows) => JSON.stringify(rows))
+      .catch((error) => {
+        if (error.code === "PGRST205" && process.env.ATLAS_PRE_V2 === "1")
+          return null;
+        throw error;
+      });
+    if (queue !== null) {
+      await save("research_queue.json", queue);
+      await save(
+        "002_research.sql",
+        await readFile(
+          join(projectRoot, "supabase/migrations/002_research.sql"),
+        ),
+      );
+    }
     // Membership policy permits the current admin's row only. Do not claim a full Auth export.
     const { data: membership, error: membershipError } = await client
       .from("site_admins")
@@ -171,6 +187,9 @@ async function main() {
     }
     if (
       before !== (await revisionMarker(client)) ||
+      (queue !== null &&
+        queue !==
+          JSON.stringify(await paginateTable(client, "research_queue"))) ||
       JSON.stringify(objects) !== JSON.stringify(await inventory(client))
     )
       throw new Error(

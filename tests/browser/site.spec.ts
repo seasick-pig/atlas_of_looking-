@@ -120,3 +120,52 @@ test("mobile navigation and keyboard access", async ({ page }, testInfo) => {
   await page.keyboard.press("Tab");
   await expect(page.locator(":focus")).toBeVisible();
 });
+
+test("timeline, work analysis and source metadata survive navigation", async ({
+  page,
+}) => {
+  await page.route("**/demo-data.json", async (route) => {
+    const data = await (await route.fetch()).json();
+    const a = data.records[0];
+    a.works = [
+      {
+        title: "Test work",
+        year: "2001",
+        analysis: "Analysis text",
+        plates: [
+          {
+            url: "https://example.org",
+            artist: "Example",
+            credit: "Museum",
+            license: "许可待核实",
+            retrieved: "2026-01-01",
+            match: "待核实",
+            view: "局部",
+          },
+        ],
+      },
+    ];
+    a.sources = [
+      {
+        label: "Test interview",
+        category: "访谈",
+        url: "https://example.org",
+        note: "题录",
+        check: "待核实",
+      },
+    ];
+    await route.fulfill({ json: data });
+  });
+  await page.goto("/#/archive/nam-june-paik");
+  await expect(page.getByText("创作时间线")).toBeVisible();
+  await expect(page.locator(".source")).toContainText("访谈");
+  await page.getByRole("link", { name: "Test work", exact: true }).click();
+  await expect(page).toHaveURL(/work\/0$/);
+  await expect(page.getByText("Analysis text")).toBeVisible();
+  await expect(page.locator("figcaption")).toContainText("许可待核实");
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBeTruthy();
+});
