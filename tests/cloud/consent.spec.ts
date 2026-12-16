@@ -119,3 +119,47 @@ for (const mode of [
       await page.evaluate(() => [localStorage.length, sessionStorage.length]),
     ).toEqual([0, 0]);
   });
+
+for (const valid of [true, false])
+  test("dashboard recovery authorized=" + valid, async ({ page }) => {
+    const uid = "11111111-1111-4111-8111-111111111111";
+    await page.route("**/atlas-research/settings.ts*", async (r) => {
+      const response = await r.fetch();
+      await r.fulfill({
+        response,
+        body: (await response.text()).replace(
+          /[a-f0-9]{64}/,
+          createHash("sha256").update(uid).digest("hex"),
+        ),
+      });
+    });
+    let updates = 0;
+    await page.route(project + "/**", async (r) => {
+      const req = r.request();
+      if (req.method() === "PUT") {
+        updates++;
+        expect(req.postDataJSON()).toEqual({ password: "test-only-12345" });
+      }
+      await r.fulfill({
+        json: { id: valid ? uid : "other", email_confirmed_at: "test" },
+      });
+    });
+    await page.goto("/#access_token=fake&refresh_token=example&type=recovery");
+    if (valid) {
+      await page.locator("#newPass").fill("test-only-12345");
+      await page.locator("#repeatPass").fill("different");
+      await page.locator("#savePass").click();
+      expect(updates).toBe(0);
+      await page.locator("#repeatPass").fill("test-only-12345");
+      await page.locator("#savePass").click();
+      await expect(page.getByRole("status")).toContainText("密码已更新");
+    } else {
+      await expect(page.getByRole("status")).toContainText("无法验证");
+      await expect(page.locator("#reset")).toBeHidden();
+    }
+    expect(updates).toBe(valid ? 1 : 0);
+    expect(page.url()).not.toContain("#");
+    expect(
+      await page.evaluate(() => localStorage.length + sessionStorage.length),
+    ).toBe(0);
+  });

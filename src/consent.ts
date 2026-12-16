@@ -8,6 +8,7 @@ const el = (id: string) => document.getElementById(id)!;
 const status = (s: string) => {
   el("notice").textContent = s;
 };
+const fragment = new URLSearchParams(location.hash.slice(1));
 const params = new URL(location.href).searchParams;
 history.replaceState(null, "", location.pathname);
 const channel = new BroadcastChannel("atlas-consent-v1");
@@ -180,8 +181,77 @@ async function start(id: string) {
   }
 }
 const id = params.get("authorization_id");
-if (params.has("code")) {
+if (fragment.get("error_code") === "otp_expired")
+  status("链接已失效，请重新申请邮件。");
+else if (fragment.get("type") === "recovery")
+  void recover(fragment.get("access_token"));
+else if (params.has("code")) {
   channel.postMessage(params.get("code"));
   status("已将验证结果交给本浏览器中的授权页。请返回原标签页核对并完成授权。");
 } else if (id && /^[\w-]{8,160}$/.test(id)) void start(id);
 else status("请从 ChatGPT 的 ATLAS 插件发起连接，此页不接受直接登录。");
+
+async function recover(token: string | null) {
+  fragment.delete("access_token");
+  fragment.delete("refresh_token");
+  document.querySelector("h1")!.textContent = "重置投稿账户密码";
+  status("正在验证专用投稿账户…");
+  const headers = {
+    apikey: config.supabasePublishableKey,
+    Authorization: "Bearer " + token,
+    "Content-Type": "application/json",
+  };
+  const endpoint = project + "/auth/v1/user";
+  try {
+    if (!token) throw Error();
+    const response = await fetch(endpoint, {
+      headers,
+      redirect: "error",
+      cache: "no-store",
+    });
+    if (!response.ok) throw Error();
+    const user = await response.json();
+    await checkIdentity(user);
+    status(
+      "请设置新的 Supabase 投稿密码并保存到密码管理器。请勿使用邮箱密码。",
+    );
+    const first = el("newPass") as HTMLInputElement;
+    const second = el("repeatPass") as HTMLInputElement;
+    const save = el("savePass") as HTMLButtonElement;
+    el("reset").hidden = false;
+    save.onclick = async () => {
+      if (!first.reportValidity() || !second.reportValidity()) return;
+      if (first.value !== second.value) {
+        status("两次密码不一致，请重新输入。");
+        return;
+      }
+      save.disabled = true;
+      try {
+        const result = await fetch(endpoint, {
+          method: "PUT",
+          headers,
+          redirect: "error",
+          body: JSON.stringify({ password: first.value }),
+        });
+        if (!result.ok || (await result.json()).id !== user.id) throw Error();
+        el("reset").hidden = true;
+        save.onclick = null;
+        status(
+          "密码已更新。请关闭此页，从 ChatGPT 重新连接 ATLAS，选择密码登录。",
+        );
+        await fetch(project + "/auth/v1/logout?scope=local", {
+          method: "POST",
+          headers,
+          redirect: "error",
+        }).catch(() => {});
+      } catch {
+        status("未能确认更新。请检查链接有效期，使用未用过的强密码。");
+        save.disabled = false;
+      } finally {
+        first.value = second.value = "";
+      }
+    };
+  } catch {
+    status("无法验证专用投稿账户。请使用该账户最新的重置邮件。");
+  }
+}
