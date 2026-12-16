@@ -57,13 +57,39 @@ async function start(id: string) {
   const send = el("send") as HTMLButtonElement;
   const input = el("email") as HTMLInputElement;
   el("login").hidden = false;
-  status(
-    "从 ChatGPT 发起连接后，请在同一浏览器的新标签页打开验证邮件，保留本页。",
-  );
+  status("使用 Supabase 投稿账户密码（请勿输入 Gmail 密码），或选择邮件登录。");
   let awaiting = false;
+  const password = el("password") as HTMLInputElement;
+  const signin = el("signin") as HTMLButtonElement;
+  function busy(value: boolean) {
+    send.disabled = signin.disabled = value;
+  }
+  signin.onclick = async () => {
+    if (!input.reportValidity() || !password.reportValidity()) return;
+    busy(true);
+    const secret = password.value;
+    password.value = "";
+    status("正在登录…");
+    try {
+      const result = await auth.signInWithPassword({
+        email: input.value.trim(),
+        password: secret,
+      });
+      if (result.error || !result.data.user) throw Error();
+      el("login").hidden = true;
+      await verify(result.data.user);
+    } catch {
+      busy(false);
+      status("投稿账户登录失败，请检查账户和密码，或改用邮件登录。");
+    }
+  };
+  password.onkeydown = (e) => {
+    if (e.key === "Enter") signin.click();
+  };
   send.onclick = async () => {
     if (!input.reportValidity()) return;
-    send.disabled = true;
+    password.value = "";
+    busy(true);
     try {
       const { error } = await auth.signInWithOtp({
         email: input.value.trim(),
@@ -76,8 +102,17 @@ async function start(id: string) {
       awaiting = true;
       el("login").hidden = true;
       status("请在同一浏览器打开邮件中的登录链接，然后回到这里。");
-    } catch {
-      send.disabled = false;
+    } catch (err) {
+      busy(false);
+      if (
+        err &&
+        typeof err === "object" &&
+        "status" in err &&
+        err.status === 429
+      ) {
+        status("邮件发送已达频率限制，请稍后再试或使用投稿账户密码登录。");
+        return;
+      }
       status("发送失败，请检查专用邮箱、回跳地址及发送频率。");
     }
   };
@@ -89,7 +124,15 @@ async function start(id: string) {
     try {
       const login = await auth.exchangeCodeForSession(data);
       if (login.error || !login.data.user) throw Error();
-      await checkIdentity(login.data.user);
+      await verify(login.data.user);
+    } catch {
+      await closeLogin();
+      status("邮件登录失败，请从 ChatGPT 重新连接。");
+    }
+  };
+  async function verify(user: { id: string; email_confirmed_at?: string }) {
+    try {
+      await checkIdentity(user);
       const details = await auth.oauth.getAuthorizationDetails(id);
       if (details.error || !details.data) throw Error();
       const a = details.data;
@@ -99,8 +142,7 @@ async function start(id: string) {
         location.replace(url.href);
         return;
       }
-      if (a.user.id !== login.data.user.id || a.authorization_id !== id)
-        throw Error();
+      if (a.user.id !== user.id || a.authorization_id !== id) throw Error();
       const redirect = callback(a.redirect_uri);
       if (redirect.search) throw Error();
       status("请确认本次连接由你在 ChatGPT 中发起。");
@@ -135,7 +177,7 @@ async function start(id: string) {
       await closeLogin();
       status("账户、请求或回调地址未通过验证。请从 ChatGPT 重新发起授权。");
     }
-  };
+  }
 }
 const id = params.get("authorization_id");
 if (params.has("code")) {

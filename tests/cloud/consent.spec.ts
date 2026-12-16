@@ -1,8 +1,16 @@
 import { test, expect } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { project } from "../../supabase/functions/atlas-research/settings";
-for (const mode of ["allow", "wrong user", "wrong callback", "deny"])
+for (const mode of [
+  "password",
+  "retry",
+  "allow",
+  "wrong user",
+  "wrong callback",
+  "deny",
+])
   test("private OAuth consent: " + mode, async ({ page, context }) => {
+    const password = mode === "password" || mode === "retry";
     const id = "test-authorization";
     const uid = "11111111-1111-4111-8111-111111111111";
     const callback = "https://chatgpt.com/connector_platform_oauth_redirect";
@@ -31,11 +39,19 @@ for (const mode of ["allow", "wrong user", "wrong callback", "deny"])
         return reply({});
       }
       if (path.endsWith("/token")) {
-        expect(
-          createHash("sha256")
-            .update(req.postDataJSON().code_verifier)
-            .digest("base64url"),
-        ).toBe(pkce);
+        if (password) {
+          expect(new URL(req.url()).searchParams.get("grant_type")).toBe(
+            "password",
+          );
+          if (req.postDataJSON().password === "bad")
+            return route.fulfill({ status: 400, json: { message: "invalid" } });
+          expect(req.postDataJSON().password).toBe("fake");
+        } else
+          expect(
+            createHash("sha256")
+              .update(req.postDataJSON().code_verifier)
+              .digest("base64url"),
+          ).toBe(pkce);
         return reply({
           access_token: "test",
           refresh_token: "test",
@@ -65,23 +81,41 @@ for (const mode of ["allow", "wrong user", "wrong callback", "deny"])
     });
     await page.goto("/consent.html?authorization_id=" + id);
     await page.getByLabel("专用投稿邮箱").fill("test@example.org");
-    await page.getByRole("button", { name: "发送登录邮件" }).click();
-    await expect(page.getByRole("status")).toContainText(
-      "在同一浏览器打开邮件",
-    );
-    const second = await context.newPage();
-    await second.goto("/consent.html?code=fake");
+    if (password) {
+      if (mode === "retry") {
+        await page.locator("#password").fill("bad");
+        await page.locator("#signin").click();
+        await expect(page.getByRole("status")).toContainText("登录失败");
+        await expect(page.locator("#password")).toHaveValue("");
+      }
+      await page.locator("#password").fill("fake");
+      await page.locator("#signin").click();
+      await expect(page.locator("#approve")).toBeVisible();
+      expect(decision).toBe("");
+      expect(
+        await page.evaluate(() => [localStorage.length, sessionStorage.length]),
+      ).toEqual([0, 0]);
+    } else {
+      await page.getByRole("button", { name: "发送登录邮件" }).click();
+      await expect(page.getByRole("status")).toContainText(
+        "在同一浏览器打开邮件",
+      );
+      const second = await context.newPage();
+      await second.goto("/consent.html?code=fake");
+    }
     if (mode.startsWith("wrong")) {
       await expect(page.getByRole("status")).toContainText("未通过验证");
       expect(decision).toBe("");
     } else {
       await page
-        .getByRole("button", { name: mode === "allow" ? "同意授权" : "拒绝" })
+        .getByRole("button", {
+          name: mode === "allow" || password ? "同意授权" : "拒绝",
+        })
         .click();
       await expect(page).toHaveURL(callback + "?state=test");
-      expect(decision).toBe(mode === "allow" ? "approve" : "deny");
+      expect(decision).toBe(mode === "allow" || password ? "approve" : "deny");
     }
     expect(
-      await second.evaluate(() => [localStorage.length, sessionStorage.length]),
+      await page.evaluate(() => [localStorage.length, sessionStorage.length]),
     ).toEqual([0, 0]);
   });

@@ -11,7 +11,7 @@ https://ffkgamjmbiwmmurazdue.supabase.co/functions/v1/atlas-research/mcp
 - 只在拥有并长期控制的 HTTPS 域名上托管独立页面 `/consent`。可用受控的分支预览做临时测试，生产请使用稳定的正式地址。预览被删除前先更换 Auth 配置。绝不要把不受信任的预览或宽泛通配符加入 Auth。
 - 核对 Supabase Auth 的 Site URL。OAuth Authorization Path 填 `/consent`，应得到该页面的完整 URL。将这条精确地址加入允许的 Redirect URLs。Site URL 也影响已有邮件跳转，修改前记录旧值。不要覆盖其他允许的回调。
 - 启用 [Supabase OAuth 2.1](https://supabase.com/docs/guides/auth/oauth-server/getting-started)。优先手动注册专用 ChatGPT 客户端，使用 ChatGPT 显示的精确回调。不要把 Client Secret 写到聊天或项目。若账户仅支持动态注册，另行评估注册范围后再启用。
-- 从 [ChatGPT MCP 插件入口](https://developers.openai.com/apps-sdk/deploy/connect-chatgpt/) 发起连接。仅用专用投稿邮箱，在同一浏览器的另一个标签页打开邮件。回到原页核对回调、权限和客户端后同意。若权限不足或发现文档返回 feature_disabled，先联系工作区或项目所有者。
+- 从 [ChatGPT MCP 插件入口](https://developers.openai.com/apps-sdk/deploy/connect-chatgpt/) 发起连接。只用专用投稿账户的 Supabase 密码登录，切勿输入邮箱服务密码。也可选择邮件登录，在同一浏览器的另一个标签页打开邮件。回到原页核对回调、权限和客户端后同意。若权限不足或发现文档返回 feature_disabled，先联系工作区或项目所有者。
 
 ## 凭据和调用
 
