@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>授权研究投稿 · 观看图鉴</title>
+    <style>
+      body {
+        background: #f5f3ee;
+        color: #292b28;
+        font: 16px/1.85 system-ui;
+        margin: 0;
+      }
+      main {
+        margin: 10vh auto;
+        max-width: 33rem;
+        padding: 1.6rem;
+      }
+      header {
+        font: 500 14px Georgia;
+        letter-spacing: 0.15em;
+        color: #7b302e;
+        padding-bottom: 18px;
+        border-bottom: 1px solid #bcb7ab;
+      }
+      h1 {
+        font: 500 2rem/1.4 serif;
+      }
+      input,
+      button {
+        font: inherit;
+        box-sizing: border-box;
+        border: 1px solid #bcb7ab;
+        padding: 0.55rem 0.9rem;
+      }
+      input {
+        width: 100%;
+        margin: 0.5rem 0 1.3rem;
+        background: white;
+      }
+      button {
+        background: #7b302e;
+        color: #fff;
+        cursor: pointer;
+      }
+      button + button {
+        margin-left: 1rem;
+        background: transparent;
+        color: #292b28;
+      }
+      button:disabled {
+        opacity: 0.55;
+      }
+      small {
+        display: block;
+        color: #625e57;
+        margin: 2rem 0;
+      }
+      #info {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>ATLAS OF LOOKING　 /　观看图鉴</header>
+      <h1>授权研究投稿</h1>
+      <p id="notice" role="status">正在检查授权请求…</p>
+      <section id="login" hidden>
+        <label
+          >专用投稿邮箱<input
+            type="email"
+            id="email"
+            autocomplete="email"
+            required /></label
+        ><button id="send">发送登录邮件</button>
+      </section>
+      <section id="decision" hidden>
+        <p id="info"></p>
+        <p>
+          允许 ChatGPT
+          查询投稿版本、提交待审核研究和核对自己的回执。不能发布、删除或审批档案。授权范围还包括页面列出的账户信息，请核对后再继续。
+        </p>
+        <button id="approve">同意授权</button><button id="deny">拒绝</button>
+      </section>
+      <small
+        >仅供 ATLAS
+        专用投稿账户。请勿使用管理员账户，也不要将邮件链接、验证码或令牌发送给其他人。</small
+      >
+    </main>
+    <script type="module" src="/src/consent.ts"></script>
+  </body>
+</html>
