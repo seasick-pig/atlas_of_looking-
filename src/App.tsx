@@ -1,3 +1,4 @@
+import { Review, Plates, WorkPage } from "./components/Research";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUpRight,
@@ -616,11 +617,32 @@ function Detail({
           {a.works.length > 0 && (
             <section className="works-section">
               <h2>代表作品与分析</h2>
+              <details className="research">
+                <summary>创作时间线</summary>
+                {a.works
+                  .map((w, i) => ({ w, i }))
+                  .sort((a, b) =>
+                    (a.w.year || "未知").localeCompare(
+                      b.w.year || "未知",
+                      "en",
+                      { numeric: true },
+                    ),
+                  )
+                  .map(({ w, i }) => (
+                    <p key={i}>
+                      <a href={"#/archive/" + a.id + "/work/" + i}>
+                        {w.year || "年代待核"} · {w.title}
+                      </a>
+                    </p>
+                  ))}
+              </details>
               {a.works.map((w, i) => (
                 <div key={i}>
                   <h3>
-                    {w.title} <small>{w.year}</small>
+                    <a href={"#/archive/" + a.id + "/work/" + i}>{w.title}</a>{" "}
+                    <small>{w.year}</small>
                   </h3>
+                  <Plates item={w} />
                   <p>{w.analysis}</p>
                 </div>
               ))}
@@ -629,6 +651,19 @@ function Detail({
           <section className="sources" id="sources">
             <p className="eyebrow">SOURCES & REFERENCES</p>
             <h2>参考资料</h2>
+            {a.sources.some((s) => s.category) && (
+              <nav className="research" aria-label="阅读入口">
+                {a.sources.map((s, i) =>
+                  s.category && safeURL(s.url) ? (
+                    <p key={i}>
+                      <a href={safeURL(s.url)} target="_blank" rel="noreferrer">
+                        {s.category} · {s.label} ↗
+                      </a>
+                    </p>
+                  ) : null,
+                )}
+              </nav>
+            )}
             {a.sources.length ? (
               a.sources.map((s, i) => (
                 <div className="source" key={i}>
@@ -648,6 +683,20 @@ function Detail({
                     )}
                     {s.url && <p className="source-url">{s.url}</p>}
                     {s.note && <p>{s.note}</p>}
+                    <small>
+                      {[
+                        s.category,
+                        s.author,
+                        s.date,
+                        s.subject,
+                        s.doi,
+                        s.provider,
+                        s.check,
+                        s.retrieved?.slice(0, 10),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </small>
                   </div>
                 </div>
               ))
@@ -1031,7 +1080,7 @@ export default function App() {
   }, [path]);
   useEffect(() => {
     document.title = path.startsWith("/archive/")
-      ? `${all.find((a) => a.id === path.slice(9))?.name || "档案"}｜观看图鉴`
+      ? `${all.find((a) => a.id === path.split("/")[2])?.name || "档案"}｜观看图鉴`
       : "ATLAS OF LOOKING｜观看图鉴";
   }, [path, all]);
   useEffect(() => {
@@ -1084,7 +1133,8 @@ export default function App() {
   const current = path.startsWith("/archive/")
     ? all.find(
         (a) =>
-          a.id === path.slice(9) && (demo || admin || a.status === "published"),
+          a.id === path.split("/")[2] &&
+          (demo || admin || a.status === "published"),
       )
     : undefined;
   let content: React.ReactNode;
@@ -1132,7 +1182,15 @@ export default function App() {
   else if (path === "/references") content = <References records={records} />;
   else if (path === "/connections") content = <Connections records={records} />;
   else if (path === "/about") content = <About />;
-  else if (current)
+  else if (current && path.split("/").length > 3) {
+    const item = current.works[Number(path.split("/")[4])];
+    content =
+      /^\/archive\/[^/]+\/work\/\d+$/.test(path) && item ? (
+        <WorkPage artist={current} item={item} />
+      ) : (
+        <Empty>未找到作品</Empty>
+      );
+  } else if (current)
     content = (
       <Detail
         key={current.id}
@@ -1238,6 +1296,7 @@ export default function App() {
                 <LogOut size={16} /> 退出登录
               </button>
             </div>
+            <Review records={all} refresh={refresh} />
             <div className="admin-summary">
               <span>{all.length} 份档案</span>
               <span>

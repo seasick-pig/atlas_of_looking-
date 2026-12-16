@@ -1,0 +1,296 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Atlas research intake",
+    "version": "2.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://replace.invalid"
+    }
+  ],
+  "paths": {
+    "/research": {
+      "post": {
+        "operationId": "submitResearch",
+        "summary": "Preview or submit one research draft for editorial review",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Preview or verified contribution",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict. Check key, identity and base version."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "Entry": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9._:-]{1,150}$",
+            "description": "Stable per contribution. Reuse unchanged for retry."
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,119}$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "en": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200000
+          },
+          "expected": {
+            "type": "string",
+            "description": "Use exact preview timestamp for existing targets. Omit for new records."
+          },
+          "serial": {
+            "type": "string",
+            "pattern": "^0(0[1-9]|[1-7][0-9]|8[01])$"
+          },
+          "origin": {
+            "type": "string"
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "maxItems": 200
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "maxItems": 200
+          },
+          "related_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "maxItems": 200
+          },
+          "private_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "maxItems": 200
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "maxItems": 200
+          },
+          "works": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Work"
+            },
+            "maxItems": 200
+          }
+        },
+        "required": ["key", "id", "name", "body"],
+        "additionalProperties": false
+      },
+      "Source": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "author": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "doi": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "retrieved": {
+            "type": "string"
+          },
+          "check": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "url",
+          "note",
+          "category",
+          "author",
+          "date",
+          "provider",
+          "subject",
+          "retrieved",
+          "check"
+        ],
+        "additionalProperties": false
+      },
+      "Work": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "year": {
+            "type": "string"
+          },
+          "medium": {
+            "type": "string"
+          },
+          "analysis": {
+            "type": "string"
+          },
+          "plates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Plate"
+            },
+            "maxItems": 30
+          }
+        },
+        "required": ["title", "year", "analysis"],
+        "additionalProperties": false
+      },
+      "Plate": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "credit": {
+            "type": "string"
+          },
+          "license": {
+            "type": "string"
+          },
+          "retrieved": {
+            "type": "string"
+          },
+          "match": {
+            "type": "string"
+          },
+          "view": {
+            "type": "string"
+          },
+          "artist": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "credit",
+          "license",
+          "retrieved",
+          "match",
+          "view",
+          "artist"
+        ],
+        "additionalProperties": false
+      },
+      "Request": {
+        "type": "object",
+        "properties": {
+          "entry": {
+            "$ref": "#/components/schemas/Entry"
+          },
+          "apply": {
+            "type": "boolean",
+            "description": "False previews. True submits only a pending draft with explicit authorization."
+          }
+        },
+        "required": ["entry", "apply"],
+        "additionalProperties": false
+      },
+      "Receipt": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "receipt": {
+            "type": "string"
+          },
+          "version": {
+            "type": ["string", "null"]
+          },
+          "replay": {
+            "type": "boolean"
+          }
+        },
+        "required": ["id", "state", "url"],
+        "additionalProperties": false
+      }
+    }
+  }
+}

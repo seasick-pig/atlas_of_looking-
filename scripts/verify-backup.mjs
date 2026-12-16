@@ -47,9 +47,13 @@ export async function verifyBackup(directory) {
       .filter((f) => f.path.startsWith("media/"))
       .map((f) => f.path.slice(6)),
   );
-  for (const a of records.records)
+  for (const a of records.records) {
+    for (const w of a.works || [])
+      for (const p of w.plates || [])
+        if (p.path && !media.has(p.path)) throw Error("Missing plate");
     if (a.image_path && !media.has(a.image_path))
       throw new Error(`Missing referenced image: ${a.image_path}`);
+  }
   return { files: manifest.files.length, records: records.records.length };
 }
 if (

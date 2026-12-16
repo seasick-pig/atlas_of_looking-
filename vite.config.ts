@@ -38,6 +38,9 @@ export default defineConfig(({ mode }) => {
         },
       },
     ],
-    build: { sourcemap: false },
+    build: {
+      sourcemap: false,
+      rollupOptions: { input: ["index.html", "consent.html"] },
+    },
   };
 });

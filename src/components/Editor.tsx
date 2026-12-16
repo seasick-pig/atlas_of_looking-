@@ -1,3 +1,4 @@
+import { Collector } from "./Research";
 import { useEffect, useRef, useState } from "react";
 import {
   X,
@@ -339,6 +340,7 @@ export function Editor({
                 onChange={(e) => patch("body", e.target.value)}
               />
             </label>
+            <Collector a={a} setA={setA} />
             <div className="form-section">
               <div className="row">
                 <h3>代表作品与分析</h3>
@@ -438,6 +440,40 @@ export function Editor({
                       onChange={(e) => source(i, "note", e.target.value)}
                     />
                   </label>
+                  <details>
+                    <summary>题录分类与核实</summary>
+                    {(
+                      [
+                        "category",
+                        "author",
+                        "date",
+                        "provider",
+                        "doi",
+                        "subject",
+                        "retrieved",
+                        "check",
+                      ] as const
+                    ).map((k, j) => (
+                      <label key={k}>
+                        {
+                          [
+                            "类型（自述、访谈、论文、评论、策展、图录、影像）",
+                            "作者或机构",
+                            "日期",
+                            "来源平台",
+                            "DOI",
+                            "相关艺术家或作品",
+                            "检索日期",
+                            "核实状态",
+                          ][j]
+                        }
+                        <input
+                          value={s[k] || ""}
+                          onChange={(e) => source(i, k, e.target.value)}
+                        />
+                      </label>
+                    ))}
+                  </details>
                   <button
                     type="button"
                     className="text-link danger"

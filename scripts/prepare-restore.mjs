@@ -14,7 +14,15 @@ export async function prepareRestore(directory, output) {
   );
   const literal = (data) =>
     `'${JSON.stringify(data).replace(/'/g, "''")}'::jsonb`;
-  const sql = `-- PRIVATE BACKUP. Run as database owner after 001_archive.sql in an EMPTY destination.
+  const manifest = JSON.parse(
+    await readFile(safePath(directory, "manifest.json"), "utf8"),
+  );
+  const queue = manifest.files.some((f) => f.path === "research_queue.json")
+    ? JSON.parse(
+        await readFile(safePath(directory, "research_queue.json"), "utf8"),
+      )
+    : null;
+  const sql = `-- PRIVATE BACKUP. Run as database owner after the backed-up migrations in an EMPTY destination.
 begin;
 set local standard_conforming_strings = on;
 do $$ begin
@@ -26,6 +34,12 @@ end $$;
 alter table public.archives disable trigger user;
 insert into public.archives select * from jsonb_populate_recordset(null::public.archives, ${literal(records)});
 insert into public.archive_versions select * from jsonb_populate_recordset(null::public.archive_versions, ${literal(versions)});
+${
+  queue
+    ? `do $$ begin if exists(select from public.research_queue) then raise exception 'Restore requires empty queue'; end if; end $$;
+insert into public.research_queue select * from jsonb_populate_recordset(null::public.research_queue, ${literal(queue)});`
+    : ""
+}
 alter table public.archives enable trigger user;
 commit;
 `;

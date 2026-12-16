@@ -11,8 +11,38 @@ export const kinds = {
   },
 } as const;
 export type Kind = keyof typeof kinds;
-export type Source = { label: string; url: string; note: string };
-export type Work = { title: string; year: string; analysis: string };
+export type Source = {
+  label: string;
+  url: string;
+  note: string;
+  author?: string;
+  date?: string;
+  category?: string;
+  doi?: string;
+  retrieved?: string;
+  provider?: string;
+  subject?: string;
+  check?: string;
+};
+export type Plate = {
+  url: string;
+  credit: string;
+  license: string;
+  retrieved: string;
+  match: string;
+  view: string;
+  path?: string;
+  artist: string;
+  width?: number;
+  height?: number;
+};
+export type Work = {
+  title: string;
+  year: string;
+  analysis: string;
+  medium?: string;
+  plates?: Plate[];
+};
 export type Archive = {
   id: string;
   number: number;
@@ -149,6 +179,18 @@ export function normalizeRecord(input: unknown): Archive {
     };
     if (source.url && !safeURL(source.url))
       throw new Error("参考链接必须是 HTTPS 地址");
+    for (const key of [
+      "author",
+      "date",
+      "category",
+      "doi",
+      "retrieved",
+      "provider",
+      "subject",
+      "check",
+    ] as const)
+      if (s[key] !== undefined)
+        Object.assign(source, { [key]: string(s[key], key, 2000) });
     return source;
   });
   if (
@@ -159,6 +201,8 @@ export function normalizeRecord(input: unknown): Archive {
   a.works = ((v.works || []) as Work[]).map((w) => {
     if (!w || typeof w !== "object") throw new Error("代表作品格式错误");
     return {
+      ...(w.medium !== undefined ? { medium: string(w.medium, "媒介") } : {}),
+      ...(w.plates !== undefined ? { plates: normalizePlates(w.plates) } : {}),
       title: string(w.title, "作品名称"),
       year: string(w.year, "作品年代"),
       analysis: string(w.analysis, "作品分析"),
@@ -217,4 +261,32 @@ export function downloadJSON(records: Archive[]) {
   a.download = `atlas-backup-${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function normalizePlates(plates: Plate[]) {
+  if (!Array.isArray(plates) || plates.length > 30) throw Error("图版数量超限");
+  return plates.map((p) => {
+    const result: Plate = {
+      url: string(p.url, "图版来源", 3000),
+      credit: string(p.credit, "署名"),
+      license: string(p.license, "许可"),
+      retrieved: string(p.retrieved, "检索日期"),
+      match: string(p.match, "匹配"),
+      view: string(p.view, "视角"),
+      artist: string(p.artist, "作者"),
+    };
+    if (!safeURL(result.url)) throw Error("无效图版来源");
+    if (p.path) {
+      if (
+        !/^plates\/[0-9a-f]{64}\.jpg$/.test(p.path) ||
+        !result.credit ||
+        result.license !== "CC0" ||
+        !Number.isSafeInteger(p.width) ||
+        !Number.isSafeInteger(p.height)
+      )
+        throw Error("请检查图版权限和尺寸");
+      Object.assign(result, { path: p.path, width: p.width, height: p.height });
+    }
+    return result;
+  });
 }
